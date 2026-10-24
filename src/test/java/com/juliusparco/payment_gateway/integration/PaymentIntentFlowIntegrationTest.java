@@ -128,6 +128,13 @@ class PaymentIntentFlowIntegrationTest {
 				.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.accessToken").doesNotExist());
 	}
 
+	@Test
+	void rejectsIncorrectClientId() throws Exception {
+		mockMvc.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"clientId\":\"unknown-client\",\"clientSecret\":\"change-me\"}"))
+				.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.accessToken").doesNotExist());
+	}
+
 	private String extract(Pattern pattern, String json) {
 		Matcher matcher = pattern.matcher(json);
 		if (!matcher.find()) {

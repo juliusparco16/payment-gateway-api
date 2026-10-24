@@ -2,7 +2,9 @@
 
 Version 1 Business Requirements
 
-Document revision 0.1 | 11 October 2026 | Proposed baseline for owner review
+Document revision 0.2 | 24 October 2026 | Proposed baseline for owner review
+
+Initial baseline created 11 October 2026.
 
 Project owner: Julius Parco  
 Product milestone: V1 payment intent foundation  
@@ -77,9 +79,9 @@ Confirm again  →  SUCCEEDED with no new payment or status transition
 
 These criteria define the V1 target. The evidence column distinguishes demonstrated behaviour from checks still required before acceptance.
 
-| ID | Requirement and acceptance criterion | Evidence at 11 October |
+| ID | Requirement and acceptance criterion | Evidence through 24 October 2026 |
 | --- | --- | --- |
-| FR01 | Valid demo credentials return a bearer token with a limited lifetime. Incorrect credentials return 401. | Valid login passed manually and in tests. Incorrect client secret returned 401 with no access token in an automated test. Incorrect client ID is not yet explicitly tested. |
+| FR01 | Valid demo credentials return a bearer token with a limited lifetime. Incorrect credentials return 401. | Valid login passed manually and in tests. Separate automated tests verified that an incorrect client secret and an unknown client ID each return 401 with no access token. |
 | FR02 | Protected payment endpoints reject missing, malformed, expired or incorrectly signed tokens with 401 and do not change payment data. | Missing-token creation test passed. Other negative token tests pending. |
 | FR03 | A valid create request returns 201, a Location header and a unique payment in REQUIRES_CONFIRMATION. | Automated creation checks and manual CAD 25.00 creation passed. |
 | FR04 | The owner can retrieve a payment by ID with 200 and the saved amount, currency, status and timestamps. | Automated and manual retrieval passed. |
@@ -115,7 +117,7 @@ For missing IDs, the intended response is 404. Broader malformed JSON, invalid U
 
 ### Current limitations and decisions
 
-Seven passing tests provide a useful foundation but do not prove production security, concurrency safety or failure recovery. The generated Spring Security password warning and Testcontainers deprecation notice remain review items, not confirmed defects.
+Eight passing tests provide a useful foundation but do not prove production security, concurrency safety or failure recovery. The generated Spring Security password warning and Testcontainers deprecation notice remain review items, not confirmed defects.
 
 Use host port 5433 for Docker PostgreSQL because an existing Windows PostgreSQL service occupies 5432. The container still uses 5432 internally. DB_URL remains an override for other environments. This choice was verified by successful startup without the override.
 
@@ -128,10 +130,12 @@ Do not add Kafka, Redis or additional services to close V1. New milestones begin
 Repository: https://github.com/juliusparco16/payment-gateway-api  
 Pull request: https://github.com/juliusparco16/payment-gateway-api/pull/1  
 Working branch: feature/payment-intent-flow  
-Latest pushed commit: 6930783 — fix: avoid local PostgreSQL port conflict  
+GitHub checkpoint before the 24 October test addition: df56c2d — test: verify incorrect client secret is rejected
 Local checkout: C:\Java\payment-gateway-api
 
 On 11 October 2026, Maven clean verify completed successfully with 3 service unit tests and 4 integration tests, zero failures, errors or skips. Integration tests use MockMvc with a real temporary PostgreSQL container; they do not start a real HTTP server. Manual PowerShell requests exercised the running HTTP API on port 8080.
+
+On 24 October 2026, Maven clean verify completed successfully with 3 service unit tests and 5 integration tests, zero failures, errors or skips. The incorrect-client-ID test addition has been verified locally; its commit, push and GitHub CI verification are pending at this checkpoint.
 
 Manual evidence: a CAD 25.00 intent moved from REQUIRES_CONFIRMATION to SUCCEEDED, repeated confirmation preserved that state, and a fresh retrieval returned it. Startup after removing DB_URL connected to port 5433 and validated the existing schema. The subsequent GitHub screenshot showed all checks passed and PR 1 remained open.
 
@@ -149,4 +153,4 @@ These later versions are proposed planning boundaries, not approved delivery dat
 
 ### Document maintenance
 
-Revision 0.1 establishes the initial V1 requirements and status baseline. Update this document after acceptance decisions or scope changes. Preserve requirement IDs so tests and review findings can refer to them. Owner approval of this baseline and final release acceptance are pending.
+Revision 0.1 established the initial V1 baseline on 11 October 2026. Revision 0.2 records the incorrect-secret and incorrect-client-ID tests, eight passing local tests, and updated evidence through 24 October 2026. Update this document after acceptance decisions or scope changes. Preserve requirement IDs so tests and review findings can refer to them. Owner approval of this baseline and final release acceptance are pending.

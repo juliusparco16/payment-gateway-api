@@ -3,6 +3,7 @@ package com.juliusparco.payment_gateway.paymentintent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -50,8 +51,12 @@ class PaymentIntentServiceTest {
 
 	@Test
 	void confirmsOwnedPaymentIntentAndIsIdempotent() {
-		UUID id = UUID.randomUUID();
+		Clock advancingClock = mock(Clock.class);
+		when(advancingClock.instant()).thenReturn(NOW, NOW.plusSeconds(60));
+		service = new PaymentIntentService(repository, advancingClock);
+
 		PaymentIntent intent = new PaymentIntent("client-a", 2599L, "CAD", null, NOW.minusSeconds(60));
+		UUID id = intent.getId();
 		when(repository.findByIdAndOwnerSubject(id, "client-a")).thenReturn(Optional.of(intent));
 
 		PaymentIntentResponse first = service.confirm(id, "client-a");
@@ -59,7 +64,9 @@ class PaymentIntentServiceTest {
 
 		assertEquals(PaymentIntentStatus.SUCCEEDED, first.status());
 		assertEquals(PaymentIntentStatus.SUCCEEDED, second.status());
-		assertEquals(NOW, second.updatedAt());
+		assertEquals(first.id(), second.id());
+		assertEquals(NOW, first.updatedAt());
+		assertEquals(first.updatedAt(), second.updatedAt());
 	}
 
 	@Test

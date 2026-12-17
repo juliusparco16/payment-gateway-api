@@ -7,7 +7,7 @@ A focused Java 17 / Spring Boot 4 REST API that demonstrates a payment-intent li
 - Issue a short-lived demo JWT using client credentials.
 - Create a payment intent in `REQUIRES_CONFIRMATION` state.
 - Retrieve an intent owned by the authenticated JWT subject.
-- Confirm an intent into `SUCCEEDED` state; repeated confirmation is idempotent.
+- Confirm an intent into `SUCCEEDED` state; repeated sequential confirmation is idempotent.
 - Validate API requests and return structured errors.
 - Create the PostgreSQL schema with Flyway and validate it with Hibernate.
 - Exercise the service with unit tests and the complete HTTP flow with Testcontainers/PostgreSQL.
@@ -71,7 +71,7 @@ Docker must be running because the integration test starts a disposable PostgreS
 
 ## Scope intentionally deferred
 
-Kafka/outbox publishing, Redis idempotency keys, refunds, real payment-provider integration, and production identity management belong in later milestones.
+V1 guarantees sequential confirmation retries only. Concurrent confirmation retries are not guaranteed to return the same successful response, and retrying creation creates a new payment intent. Kafka/outbox publishing, Redis idempotency keys, refunds, real payment-provider integration, and production identity management belong in later milestones.
 
 
 ## Documentation

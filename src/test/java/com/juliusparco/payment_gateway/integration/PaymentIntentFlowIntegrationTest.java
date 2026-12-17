@@ -1,5 +1,6 @@
 package com.juliusparco.payment_gateway.integration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -33,6 +34,7 @@ class PaymentIntentFlowIntegrationTest {
 
 	private static final Pattern TOKEN_PATTERN = Pattern.compile("\\\"accessToken\\\":\\\"([^\\\"]+)\\\"");
 	private static final Pattern ID_PATTERN = Pattern.compile("\\\"id\\\":\\\"([^\\\"]+)\\\"");
+	private static final Pattern UPDATED_AT_PATTERN = Pattern.compile("\"updatedAt\"\\s*:\\s*\"([^\"]+)\"");
 
 	@Container
 	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
@@ -82,8 +84,22 @@ class PaymentIntentFlowIntegrationTest {
 		mockMvc.perform(post("/api/payment-intents/{id}/confirm", id).header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"));
 
+		// Read the committed value first: PostgreSQL can round timestamp precision.
+		String confirmedResponse = mockMvc
+				.perform(get("/api/payment-intents/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"))
+				.andReturn().getResponse().getContentAsString();
+		String confirmedAt = extract(UPDATED_AT_PATTERN, confirmedResponse);
+
 		mockMvc.perform(post("/api/payment-intents/{id}/confirm", id).header(HttpHeaders.AUTHORIZATION, bearer(token)))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"));
+				.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+				.andExpect(jsonPath("$.status").value("SUCCEEDED"))
+				.andExpect(jsonPath("$.updatedAt").value(confirmedAt));
+
+		mockMvc.perform(get("/api/payment-intents/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"))
+				.andExpect(jsonPath("$.updatedAt").value(confirmedAt));
+		assertEquals(1L, repository.count());
 	}
 
 	@Test
@@ -110,6 +126,32 @@ class PaymentIntentFlowIntegrationTest {
 
 		mockMvc.perform(get("/api/payment-intents/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer(otherToken)))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void cannotConfirmAnotherClientsPaymentIntent() throws Exception {
+		String ownerToken = obtainDemoToken();
+		String createResponse = mockMvc
+				.perform(post("/api/payment-intents").header(HttpHeaders.AUTHORIZATION, bearer(ownerToken))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"amount\":1000,\"currency\":\"CAD\"}"))
+				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+		String id = extract(ID_PATTERN, createResponse);
+		String before = mockMvc
+				.perform(get("/api/payment-intents/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer(ownerToken)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REQUIRES_CONFIRMATION"))
+				.andReturn().getResponse().getContentAsString();
+
+		String otherToken = jwtService.issueToken("other-client").accessToken();
+		mockMvc.perform(post("/api/payment-intents/{id}/confirm", id)
+				.header(HttpHeaders.AUTHORIZATION, bearer(otherToken)))
+				.andExpect(status().isNotFound());
+
+		String after = mockMvc
+				.perform(get("/api/payment-intents/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer(ownerToken)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REQUIRES_CONFIRMATION"))
+				.andReturn().getResponse().getContentAsString();
+		assertEquals(before, after);
+		assertEquals(1L, repository.count());
 	}
 
 	private String obtainDemoToken() throws Exception {
